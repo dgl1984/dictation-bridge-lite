@@ -351,18 +351,23 @@ class EchoDeliveryTests(unittest.TestCase):
 				self.label = label
 				self.checked = None
 				self.destroyed = False
+				self.submenu = None
 
 			def Check(self, checked):
 				self.checked = checked
 
 			def Destroy(self):
+				# Like wxMenuItem, an entry owns its submenu and deletes it.
 				self.destroyed = True
+				if self.submenu is not None:
+					self.submenu.Destroy()
 
 		class FakeMenu:
 			def __init__(self):
 				self.items = []
 				self.removed = []
 				self.destroyed = False
+				self.destroyCalls = 0
 
 			def Append(self, _itemId, label, _helpText, kind=None):
 				item = FakeItem(label)
@@ -374,6 +379,7 @@ class EchoDeliveryTests(unittest.TestCase):
 
 			def AppendSubMenu(self, submenu, label, _helpText):
 				item = FakeItem(label)
+				item.submenu = submenu
 				self.items.append((item, submenu))
 				return item
 
@@ -381,6 +387,7 @@ class EchoDeliveryTests(unittest.TestCase):
 				self.removed.append(itemId)
 
 			def Destroy(self):
+				self.destroyCalls += 1
 				self.destroyed = True
 
 		class FakeTrayIcon:
@@ -417,6 +424,7 @@ class EchoDeliveryTests(unittest.TestCase):
 		try:
 			self.plugin._createToolsMenu()
 			entryId = self.plugin._toolsMenuEntry.Id
+			submenu = self.plugin._toolsSubmenu
 			labels = [item.label for item, _kind in self.plugin._toolsSubmenu.items if item]
 			self.assertEqual(
 				[
@@ -434,6 +442,8 @@ class EchoDeliveryTests(unittest.TestCase):
 			self.assertEqual([entryId], trayIcon.toolsMenu.removed)
 			self.assertEqual(3, len(trayIcon.unbindings))
 			self.assertIsNone(self.plugin._toolsSubmenu)
+			# Destroying it again raised RuntimeError at NVDA shutdown.
+			self.assertEqual(1, submenu.destroyCalls)
 		finally:
 			self.module.gui.mainFrame = originalMainFrame
 			for name, original in (
