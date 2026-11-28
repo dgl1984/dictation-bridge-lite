@@ -215,8 +215,10 @@ class GlobalPlugin(BaseGlobalPlugin):
 					trayIcon.Unbind(wx.EVT_MENU, handler=handler, source=item)
 			if self._toolsMenuEntry is not None:
 				trayIcon.toolsMenu.Remove(self._toolsMenuEntry.Id)
+				# The entry owns its submenu: destroying it destroys the submenu too.
 				self._toolsMenuEntry.Destroy()
-			if self._toolsSubmenu is not None:
+			elif self._toolsSubmenu is not None:
+				# Created but never attached to the Tools menu.
 				self._toolsSubmenu.Destroy()
 		except Exception:
 			log.debug("DictationBridge Lite: unable to remove NVDA Tools menu cleanly", exc_info=True)
